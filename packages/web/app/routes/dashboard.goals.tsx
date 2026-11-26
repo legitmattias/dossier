@@ -134,12 +134,17 @@ export async function action({ request }: ActionFunctionArgs): Promise<TypedResp
       await api(`/profile/goals/${form.get("goalId")}/complete`, {
         method: "POST",
         token,
-        body: {
-          categoryId: String(form.get("categoryId")),
-          proficiency: String(form.get("proficiency") || "novice"),
-        },
+        body: form.get("createSkill") === "on"
+          ? {
+              categoryId: String(form.get("categoryId")),
+              proficiency: String(form.get("proficiency") || "novice"),
+            }
+          : {},
       });
-      return json({ ok: true });
+      return json({
+        ok: true,
+        toast: form.get("createSkill") === "on" ? "Goal completed and skill created" : "Goal completed",
+      });
     }
 
     if (intent === "add-resource") {
@@ -258,6 +263,8 @@ export default function GoalsPage() {
   const editGoal = editId ? goals.find((g) => g.id === editId) : undefined;
   const completeGoalId = searchParams.get("complete");
   const completeGoal = completeGoalId ? goals.find((g) => g.id === completeGoalId) : undefined;
+  const [createSkillOnComplete, setCreateSkillOnComplete] = useState(false);
+  useEffect(() => { setCreateSkillOnComplete(false); }, [completeGoalId]);
 
   function getProgress(goal: Goal): number {
     if (goal.progress.length === 0) return 0;
@@ -370,7 +377,7 @@ export default function GoalsPage() {
                 type="button"
                 className={styles.editButton}
                 onClick={() => setSearchParams({ complete: goal.id })}
-                title="Mark this goal complete and create a skill from it"
+                title="Mark this goal complete, optionally creating a skill from it"
               >
                 Complete
               </button>
@@ -552,35 +559,50 @@ export default function GoalsPage() {
           <div className={styles.modalCard}>
             <h2 className={styles.modalTitle}>Complete Goal: {completeGoal.name}</h2>
             <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-md)', fontSize: '0.875rem' }}>
-              Completing a goal creates a new skill. Choose where the skill should be categorized.
+              Marks the goal as completed at 100%. If the goal gave you a new skill worth tracking, you can also create one from it.
             </p>
             <Form method="post" className={styles.form}>
               <input type="hidden" name="intent" value="complete" />
               <input type="hidden" name="goalId" value={completeGoal.id} />
 
               <div className={styles.field}>
-                <label htmlFor="complete-categoryId" className={styles.label}>Category</label>
-                <select id="complete-categoryId" name="categoryId" required className={styles.select}>
-                  <option value="">Select category...</option>
-                  {(() => {
-                    const goalDomain = domains.find((d) => d.id === completeGoal.domainId);
-                    return goalDomain?.categories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ));
-                  })()}
-                </select>
+                <label className={styles.label}>
+                  <input
+                    type="checkbox"
+                    name="createSkill"
+                    checked={createSkillOnComplete}
+                    onChange={(e) => setCreateSkillOnComplete(e.target.checked)}
+                  /> Create a skill from this goal
+                </label>
               </div>
 
-              <div className={styles.field}>
-                <label htmlFor="complete-proficiency" className={styles.label}>Initial Proficiency</label>
-                <select id="complete-proficiency" name="proficiency" className={styles.select} defaultValue="novice">
-                  <option value="novice">Novice</option>
-                  <option value="familiar">Familiar</option>
-                  <option value="proficient">Proficient</option>
-                  <option value="advanced">Advanced</option>
-                  <option value="expert">Expert</option>
-                </select>
-              </div>
+              {createSkillOnComplete && (
+                <>
+                  <div className={styles.field}>
+                    <label htmlFor="complete-categoryId" className={styles.label}>Category</label>
+                    <select id="complete-categoryId" name="categoryId" required className={styles.select}>
+                      <option value="">Select category...</option>
+                      {(() => {
+                        const goalDomain = domains.find((d) => d.id === completeGoal.domainId);
+                        return goalDomain?.categories.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ));
+                      })()}
+                    </select>
+                  </div>
+
+                  <div className={styles.field}>
+                    <label htmlFor="complete-proficiency" className={styles.label}>Initial Proficiency</label>
+                    <select id="complete-proficiency" name="proficiency" className={styles.select} defaultValue="novice">
+                      <option value="novice">Novice</option>
+                      <option value="familiar">Familiar</option>
+                      <option value="proficient">Proficient</option>
+                      <option value="advanced">Advanced</option>
+                      <option value="expert">Expert</option>
+                    </select>
+                  </div>
+                </>
+              )}
 
               <div className={styles.formActions}>
                 <button type="button" onClick={() => { setSaved(false); setSearchParams({}); }} className={styles.cancelButton}>
