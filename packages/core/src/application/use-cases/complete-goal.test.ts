@@ -36,10 +36,10 @@ describe("completeGoal", () => {
     expect(result.goal.progress[result.goal.progress.length - 1].percentage).toBe(100);
 
     // Skill should be created from goal data
-    expect(result.skill.name).toBe("Learn TypeScript");
-    expect(result.skill.domainId).toBe("builtin-domain-software-development");
-    expect(result.skill.categoryId).toBe("builtin-category-software-development-languages");
-    expect(result.skill.proficiency).toBe("novice"); // default
+    expect(result.skill!.name).toBe("Learn TypeScript");
+    expect(result.skill!.domainId).toBe("builtin-domain-software-development");
+    expect(result.skill!.categoryId).toBe("builtin-category-software-development-languages");
+    expect(result.skill!.proficiency).toBe("novice"); // default
   });
 
   it("uses specified proficiency", async () => {
@@ -49,7 +49,7 @@ describe("completeGoal", () => {
       proficiency: "familiar",
     });
 
-    expect(result.skill.proficiency).toBe("familiar");
+    expect(result.skill!.proficiency).toBe("familiar");
   });
 
   it("persists both the completed goal and new skill", async () => {
@@ -70,8 +70,8 @@ describe("completeGoal", () => {
       categoryId: "builtin-category-software-development-languages",
     });
 
-    expect(result.skill.sources).toHaveLength(1);
-    expect(result.skill.sources[0].type).toBe("self-reported");
+    expect(result.skill!.sources).toHaveLength(1);
+    expect(result.skill!.sources[0].type).toBe("self-reported");
   });
 
   it("throws ProfileNotFoundError when no profile exists", async () => {
@@ -112,6 +112,39 @@ describe("completeGoal", () => {
     ).rejects.toThrow(InvalidInputError);
   });
 
+  describe("without categoryId", () => {
+    it("completes the goal without creating a skill", async () => {
+      const result = await completeGoal({ profileRepository: repo, idGenerator: idGen }, {
+        goalId: "goal-1",
+      });
+
+      expect(result.goal.status).toBe("completed");
+      expect(result.goal.progress.at(-1)?.percentage).toBe(100);
+      expect(result.skill).toBeUndefined();
+    });
+
+    it("persists the completed goal and leaves skills untouched", async () => {
+      await completeGoal({ profileRepository: repo, idGenerator: idGen }, { goalId: "goal-1" });
+
+      const stored = await repo.load();
+      expect(stored!.goals[0].status).toBe("completed");
+      expect(stored!.goals[0].progress.at(-1)?.percentage).toBe(100);
+      expect(stored!.skills).toHaveLength(0);
+    });
+
+    it("rejects proficiency without categoryId", async () => {
+      await expect(
+        completeGoal({ profileRepository: repo, idGenerator: idGen }, {
+          goalId: "goal-1",
+          proficiency: "familiar",
+        }),
+      ).rejects.toThrow(InvalidInputError);
+
+      const stored = await repo.load();
+      expect(stored!.goals[0].status).not.toBe("completed");
+    });
+  });
+
   // Domain extensibility: non-dev domain
   it("works with the languages domain", async () => {
     // Add a language learning goal
@@ -126,8 +159,8 @@ describe("completeGoal", () => {
       proficiency: "familiar",
     });
 
-    expect(result.skill.name).toBe("Learn Japanese");
-    expect(result.skill.domainId).toBe("builtin-domain-languages");
-    expect(result.skill.categoryId).toBe("builtin-category-languages-spoken");
+    expect(result.skill!.name).toBe("Learn Japanese");
+    expect(result.skill!.domainId).toBe("builtin-domain-languages");
+    expect(result.skill!.categoryId).toBe("builtin-category-languages-spoken");
   });
 });

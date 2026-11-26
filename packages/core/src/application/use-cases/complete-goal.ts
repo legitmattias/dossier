@@ -12,7 +12,7 @@ import {
   updateGoalInProfile,
 } from "../../domain/index.js";
 import type { CompleteGoalInput, CompleteGoalOutput } from "../dtos/goal-dtos.js";
-import { ProfileNotFoundError } from "../errors/application-errors.js";
+import { InvalidInputError, ProfileNotFoundError } from "../errors/application-errors.js";
 import { toGoalOutput } from "../helpers/mappers.js";
 import { toSkillOutput } from "../helpers/mappers.js";
 import { slugify } from "../helpers/slugify.js";
@@ -37,10 +37,19 @@ export async function completeGoal(
   const goalId = toGoalId(input.goalId);
   const goal = findGoalInProfile(profile, goalId);
 
-  // Complete the goal via domain function
-  const completedGoal = domainCompleteGoal(goal);
+  if (input.categoryId === undefined && input.proficiency !== undefined) {
+    throw new InvalidInputError("proficiency requires categoryId: it applies to the skill created from the goal");
+  }
 
-  // Create a new skill from the completed goal
+  const completedGoal = domainCompleteGoal(goal);
+  let updatedProfile = updateGoalInProfile(profile, goalId, completedGoal);
+
+  if (input.categoryId === undefined) {
+    await deps.profileRepository.save(updatedProfile);
+    return { goal: toGoalOutput(completedGoal) };
+  }
+
+  // Optionally create a skill from the completed goal
   const categoryId = toCategoryId(input.categoryId);
   const domainId = toDomainId(goal.domainId);
 
@@ -48,9 +57,7 @@ export async function completeGoal(
   const domain = findDomainInProfile(profile, domainId);
   findCategoryInDomain(domain, categoryId);
 
-  const proficiency = input.proficiency !== undefined
-    ? validateProficiency(input.proficiency)
-    : validateProficiency("novice");
+  const proficiency = validateProficiency(input.proficiency ?? "novice");
 
   const skillId = toSkillId(deps.idGenerator.generate("skill"));
   const slug = slugify(goal.name);
@@ -65,8 +72,6 @@ export async function completeGoal(
     sources: [{ type: "self-reported", detail: "Completed learning goal", date: new Date() }],
   });
 
-  // Update profile with both changes
-  let updatedProfile = updateGoalInProfile(profile, goalId, completedGoal);
   updatedProfile = addSkillToProfile(updatedProfile, skill);
   await deps.profileRepository.save(updatedProfile);
 

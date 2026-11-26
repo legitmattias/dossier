@@ -54,7 +54,9 @@ export interface UpdateGoalProgressInput {
 
 export interface CompleteGoalInput {
   readonly goalId: string;
-  readonly categoryId: string;
+  /** When given, a skill is created from the goal in this category. */
+  readonly categoryId?: string;
+  /** Initial proficiency of the created skill. Requires categoryId. */
   readonly proficiency?: string;
 }
 
@@ -116,7 +118,8 @@ export interface UpdateGoalProgressOutput {
 
 export interface CompleteGoalOutput {
   readonly goal: GoalOutput;
-  readonly skill: import("./skill-dtos.js").SkillOutput;
+  /** Present only when a skill was created (categoryId was given). */
+  readonly skill?: import("./skill-dtos.js").SkillOutput;
 }
 
 export interface DemoteGoalOutput {

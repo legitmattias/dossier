@@ -385,6 +385,42 @@ describe("tools - goals", () => {
     expect(profile.goals[0].status).toBe("completed");
     expect(profile.skills).toHaveLength(1);
   });
+
+  it("completes a goal without creating a skill when categoryId is omitted", async () => {
+    await client.callTool({
+      name: "dossier_add_goal",
+      arguments: { name: "Learn Rust", domainId: "software-development" },
+    });
+
+    const result = await client.callTool({
+      name: "dossier_complete_goal",
+      arguments: { goalId: "goal-1" },
+    });
+
+    const text = (result.content as Array<{ text: string }>)[0]!.text;
+    expect(text).toContain("Completed goal: Learn Rust");
+    expect(text).not.toContain("Created skill");
+
+    const profile = repo.getStoredProfile()!;
+    expect(profile.goals[0].status).toBe("completed");
+    expect(profile.goals[0].progress.at(-1)?.percentage).toBe(100);
+    expect(profile.skills).toHaveLength(0);
+  });
+
+  it("rejects proficiency without categoryId", async () => {
+    await client.callTool({
+      name: "dossier_add_goal",
+      arguments: { name: "Learn Rust", domainId: "software-development" },
+    });
+
+    const result = await client.callTool({
+      name: "dossier_complete_goal",
+      arguments: { goalId: "goal-1", proficiency: "familiar" },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(repo.getStoredProfile()!.goals[0].status).not.toBe("completed");
+  });
 });
 
 // --- Tools: Interests ---

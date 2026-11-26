@@ -233,14 +233,18 @@ export function registerTools(server: McpServer, ops: DossierOperations): void {
     "dossier_complete_goal",
     {
       title: "Complete Goal",
-      description: "Mark a learning goal as completed and create a corresponding skill.",
+      description: "Mark a learning goal as completed (sets status and records 100% progress). Many goals don't produce a new skill; only pass categoryId when the goal resulted in a skill worth tracking, and a skill named after the goal is created in that category. Before creating one, use dossier_search to check whether a matching skill already exists (if so, consider dossier_update_skill instead).",
       inputSchema: z.object({
         goalId: z.string().describe("Goal ID to complete"),
-        categoryId: z.string().describe("Category ID, slug, or name for the new skill"),
-        proficiency: z.enum(PROFICIENCY_LEVELS).optional().describe("Initial proficiency (default: novice)"),
+        categoryId: z.string().optional().describe("Category ID, slug, or name. When given, a skill is created from the goal in this category"),
+        proficiency: z.enum(PROFICIENCY_LEVELS).optional().describe("Initial proficiency of the created skill (default: novice). Requires categoryId"),
       }),
     },
     withErrorHandler(async (input) => {
+      if (input.categoryId === undefined) {
+        const result = await ops.completeGoal(input);
+        return ok(`Completed goal: ${result.goal.name}`);
+      }
       const profile = await ops.getProfile();
       if (!profile) throw new Error("No profile found.");
       const goal = profile.goals.find((g) => g.id === input.goalId);
@@ -249,7 +253,8 @@ export function registerTools(server: McpServer, ops: DossierOperations): void {
       if (!domain) throw new Error("Domain not found for goal");
       const category = application.resolveCategoryInDomain(domain, input.categoryId);
       const result = await ops.completeGoal({ ...input, categoryId: category.id });
-      return ok(`Completed goal: ${result.goal.name}. Created skill: ${result.skill.name} (${result.skill.proficiency})`);
+      const skillNote = result.skill ? ` Created skill: ${result.skill.name} (${result.skill.proficiency})` : "";
+      return ok(`Completed goal: ${result.goal.name}.${skillNote}`);
     }),
   );
 

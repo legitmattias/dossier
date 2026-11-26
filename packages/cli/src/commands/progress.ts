@@ -13,8 +13,8 @@ export function registerProgressCommand(
     .command("progress <name> <percentage>")
     .description("Update goal progress or complete a goal")
     .option("--note <text>", "Progress note")
-    .option("-c, --category <category>", "Category for skill (required when completing)")
-    .option("-p, --proficiency <level>", "Proficiency level (for completion)")
+    .option("-c, --category <category>", "On completion: also create a skill from the goal in this category")
+    .option("-p, --proficiency <level>", "Initial proficiency of the created skill (requires -c)")
     .action(
       withErrorHandler(async (name: string, percentage: string, opts: {
         note?: string;
@@ -31,15 +31,12 @@ export function registerProgressCommand(
         const isComplete = percentage === "completed" || percentage === "100";
 
         if (isComplete) {
-          if (!opts.category) {
-            error("Category is required when completing a goal. Use -c <category>");
-            process.exit(1);
-          }
-
-          // Find the goal's domain to resolve category
+          // Find the goal's domain to resolve the category, if one was given
           const goal = profile.goals.find((g) => g.id === goalId)!;
           const domain = profile.domains.find((d) => d.id === goal.domainId)!;
-          const categoryId = resolveCategoryId(domain, opts.category);
+          const categoryId = opts.category !== undefined
+            ? resolveCategoryId(domain, opts.category)
+            : undefined;
 
           const result = await application.completeGoal(container, {
             goalId,
@@ -48,7 +45,9 @@ export function registerProgressCommand(
           });
 
           success(`Completed goal: ${result.goal.name}`);
-          info(`Created skill: ${result.skill.name} (${result.skill.proficiency})`);
+          if (result.skill) {
+            info(`Created skill: ${result.skill.name} (${result.skill.proficiency})`);
+          }
         } else {
           const pct = Number(percentage);
           if (Number.isNaN(pct) || pct < 0 || pct > 100) {
