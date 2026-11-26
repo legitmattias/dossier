@@ -1,4 +1,5 @@
 import {
+  completeGoal,
   findGoalInProfile,
   updateGoalInProfile,
   toGoalId,
@@ -52,8 +53,14 @@ export async function updateGoal(
     privateFields = input.privateFields as readonly GoalPrivateField[];
   }
 
+  // Transitioning to completed goes through the domain function so the
+  // goal gets the same 100% progress entry as the dedicated complete action.
+  const base = input.status === "completed" && goal.status !== "completed"
+    ? completeGoal(goal)
+    : goal;
+
   const updatedGoal = {
-    ...goal,
+    ...base,
     ...(input.name !== undefined && { name: input.name }),
     ...(input.description !== undefined && { description: input.description }),
     ...(input.motivation !== undefined && { motivation: input.motivation }),
