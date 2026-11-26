@@ -7,6 +7,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed — optional skill creation on goal completion
+
+- **Completing a goal no longer has to create a skill.** `categoryId` is now optional on `POST /profile/goals/:id/complete`. Without it, the goal is marked completed with a 100% progress entry and the response is `{ goal }` only. With it, a skill is created as before and returned as `skill`. Clients must treat `skill` in the response as optional. Sending `proficiency` without `categoryId` returns 400.
+- **MCP**: `dossier_complete_goal` takes an optional `categoryId` and only reports a created skill when one was made.
+- **CLI**: `dossier progress <goal> completed` no longer requires `-c`. `-p` requires `-c`.
+- **Web UI**: the Complete modal has a "Create a skill from this goal" checkbox, unchecked by default. Category and proficiency fields appear only when it's checked.
+
+### Fixed
+
+- Setting a goal's status to `completed` through the edit form (`PUT /profile/goals/:id`) now records the same 100% progress entry as the dedicated complete action.
+
 ### Added — 0.3: learning resources end-to-end
 
 - **Resources on learning goals**: articles, videos, courses, books, documentation, or other materials can now be attached to a goal. Each resource carries a stable `id`, a title, optional URL, type, and a `completed` flag. Surfaced across:
