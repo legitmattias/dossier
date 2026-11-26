@@ -317,6 +317,63 @@ describe("goals", () => {
     const completed = await completedRes.json() as { goals: unknown[] };
     expect(completed.goals).toHaveLength(0);
   });
+
+  async function addGoal(token: string) {
+    const res = await authReq("/profile/goals", token, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Learn Rust", domainId: "builtin-domain-software-development" }),
+    });
+    const { goal } = await res.json() as { goal: { id: string } };
+    return goal.id;
+  }
+
+  function complete(token: string, goalId: string, body: object) {
+    return authReq(`/profile/goals/${goalId}/complete`, token, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it("completes a goal without creating a skill", async () => {
+    const { token } = await registerAndGetToken();
+    const goalId = await addGoal(token);
+
+    const res = await complete(token, goalId, {});
+    expect(res.status).toBe(200);
+    const data = await res.json() as { goal: { status: string; progress: Array<{ percentage: number }> }; skill?: unknown };
+    expect(data.goal.status).toBe("completed");
+    expect(data.goal.progress.at(-1)?.percentage).toBe(100);
+    expect(data.skill).toBeUndefined();
+
+    const skillsRes = await authReq("/profile/skills", token);
+    const { skills } = await skillsRes.json() as { skills: unknown[] };
+    expect(skills).toHaveLength(0);
+  });
+
+  it("completes a goal and creates a skill when categoryId is given", async () => {
+    const { token } = await registerAndGetToken();
+    const goalId = await addGoal(token);
+
+    const res = await complete(token, goalId, {
+      categoryId: "builtin-category-software-development-languages",
+      proficiency: "familiar",
+    });
+    expect(res.status).toBe(200);
+    const data = await res.json() as { goal: { status: string }; skill?: { name: string; proficiency: string } };
+    expect(data.goal.status).toBe("completed");
+    expect(data.skill?.name).toBe("Learn Rust");
+    expect(data.skill?.proficiency).toBe("familiar");
+  });
+
+  it("rejects proficiency without categoryId", async () => {
+    const { token } = await registerAndGetToken();
+    const goalId = await addGoal(token);
+
+    const res = await complete(token, goalId, { proficiency: "familiar" });
+    expect(res.status).toBe(400);
+  });
 });
 
 // --- Resources (on goals) ---
